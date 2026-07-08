@@ -56,6 +56,21 @@ struct ReclaudeMenuCardModelTests {
     }
 
     @Test
+    func `card omits the reset line when no reset time is known instead of showing the spend`() throws {
+        let now = Date(timeIntervalSince1970: 1_777_800_000)
+        // 0% used → reclaude reports no active 5h window, so resets_at_ms is absent. The spend still
+        // rides on resetDescription, and the reset line must not fall back to it.
+        let snapshot = ReclaudeUsageSnapshot(quotaUSD: 80, usedUSD: 0, resetsAt: nil)
+            .toUsageSnapshot()
+
+        let model = try self.makeModel(snapshot, now: now)
+
+        let primary = try #require(model.metrics.first)
+        #expect(primary.detailText == "$0.00 / $80.00")
+        #expect(primary.resetText == nil)
+    }
+
+    @Test
     func `card header surfaces the current carpool as type and id`() throws {
         let now = Date(timeIntervalSince1970: 1_777_800_000)
         let snapshot = ReclaudeUsageSnapshot(

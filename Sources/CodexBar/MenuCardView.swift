@@ -1345,9 +1345,11 @@ extension UsageMenuCardView.Model {
             primaryDetailText = detail
             if input.provider == .manus { primaryResetText = nil }
         }
-        if [.warp, .kilo, .mimo, .deepseek, .qoder, .mistral, .litellm].contains(input.provider),
+        if [.warp, .kilo, .mimo, .deepseek, .qoder, .mistral, .litellm, .reclaude].contains(input.provider),
            primary.resetsAt == nil
         {
+            // reclaude parks the spend string in resetDescription for the detail line; without this
+            // guard resetLine would fall back to it and render the spend as "Resets $0.00 / $80.00".
             primaryResetText = nil
         }
         // Abacus: show credits as detail, compute pace on the primary monthly window
