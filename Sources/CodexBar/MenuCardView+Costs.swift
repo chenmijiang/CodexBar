@@ -281,6 +281,11 @@ extension UsageMenuCardView.Model {
         if provider == .manus {
             return nil
         }
+        // reclaude carries the same 5h spend as its primary window; the spend line rides on that
+        // bar's detail text, so a separate cost section would just repeat the identical figure.
+        if provider == .reclaude {
+            return nil
+        }
         guard let cost else { return nil }
         guard provider != .synthetic else { return nil }
 

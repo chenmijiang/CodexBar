@@ -149,4 +149,17 @@ extension SettingsStore {
             false
         }
     }
+
+    /// Whether the provider has a weekly/secondary quota lane worth a per-provider warning override.
+    /// The weekly warning derives its window from `snapshot.secondary`, so single-window providers
+    /// (reclaude reports only its 5h window) can never fire it — hide the row rather than expose a
+    /// control that does nothing.
+    static func exposesWeeklyQuotaWarningWindow(_ provider: UsageProvider) -> Bool {
+        switch provider {
+        case .reclaude:
+            false
+        default:
+            true
+        }
+    }
 }

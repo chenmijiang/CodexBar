@@ -70,6 +70,8 @@ public enum ProviderConfigEnvironment {
             LiteLLMSettingsReader.baseURLEnvironmentKey
         case .clawrouter:
             ClawRouterSettingsReader.baseURLEnvironmentKey
+        case .reclaude:
+            ReclaudeSettingsReader.baseURLEnvironmentKey
         default:
             nil
         }
@@ -159,7 +161,7 @@ public enum ProviderConfigEnvironment {
             GroqSettingsReader.apiKeyEnvironmentKey
         case .llmproxy:
             LLMProxySettingsReader.apiKeyEnvironmentKey
-        case .chutes, .poe, .litellm, .crossmodel, .clawrouter:
+        case .chutes, .poe, .litellm, .crossmodel, .clawrouter, .reclaude:
             self.additionalAPIKeyEnvironmentKey(for: provider)
         default:
             nil
@@ -178,6 +180,8 @@ public enum ProviderConfigEnvironment {
             CrossModelSettingsReader.envKey
         case .clawrouter:
             ClawRouterSettingsReader.apiKeyEnvironmentKey
+        case .reclaude:
+            ReclaudeSettingsReader.apiKeyEnvironmentKey
         default:
             nil
         }

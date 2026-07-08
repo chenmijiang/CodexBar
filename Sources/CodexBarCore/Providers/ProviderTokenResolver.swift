@@ -151,6 +151,12 @@ public enum ProviderTokenResolver {
         self.crofResolution(environment: environment)?.token
     }
 
+    public static func reclaudeToken(
+        environment: [String: String] = ProcessInfo.processInfo.environment) -> String?
+    {
+        self.reclaudeResolution(environment: environment)?.token
+    }
+
     public static func veniceToken(
         environment: [String: String] = ProcessInfo.processInfo.environment) -> String?
     {
@@ -201,6 +207,12 @@ public enum ProviderTokenResolver {
         environment: [String: String] = ProcessInfo.processInfo.environment) -> ProviderTokenResolution?
     {
         self.resolveEnv(CrofSettingsReader.apiKey(environment: environment))
+    }
+
+    public static func reclaudeResolution(
+        environment: [String: String] = ProcessInfo.processInfo.environment) -> ProviderTokenResolution?
+    {
+        self.resolveEnv(ReclaudeSettingsReader.apiKey(environment: environment))
     }
 
     public static func veniceResolution(

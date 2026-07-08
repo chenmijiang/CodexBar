@@ -64,7 +64,9 @@ struct ProviderQuotaWarningSettingsView: View {
     var body: some View {
         Section {
             self.windowRow(.session)
-            self.windowRow(.weekly)
+            if SettingsStore.exposesWeeklyQuotaWarningWindow(self.provider) {
+                self.windowRow(.weekly)
+            }
         } header: {
             Text(L("quota_warnings_title"))
         } footer: {
