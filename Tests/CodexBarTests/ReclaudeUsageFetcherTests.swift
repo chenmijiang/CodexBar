@@ -33,6 +33,42 @@ struct ReclaudeUsageFetcherTests {
         #expect(snapshot.resetsAt == Date(timeIntervalSince1970: 1_783_452_294.231))
     }
 
+    private static let orgsPayload = """
+    {"current_org_id":2574,"items":[\
+    {"id":2045,"name":"jack_chenyuana@163.com","type":"personal","role":"owner",\
+    "subscription_expires_at":null,"seat_count":1,"has_assigned_account":false,"account_email":null},\
+    {"id":2574,"name":"System Carpool 20260515-071540","type":"team","role":"member",\
+    "subscription_expires_at":1784249476484,"seat_count":1,"has_assigned_account":true,\
+    "account_email":"christiana_voluptasfkh@songwriter.net"}]}
+    """
+
+    @Test
+    func `orgs URL appends the orgs path to the base URL`() throws {
+        let url = try #require(ReclaudeUsageFetcher.orgsURL(baseURL: ReclaudeSettingsReader.defaultBaseURL))
+        #expect(url.absoluteString == "https://www.reclaude.ai/api/v1/orgs")
+    }
+
+    @Test
+    func `parses the current org out of the orgs list`() throws {
+        let org = try #require(
+            ReclaudeUsageFetcher._parseCurrentOrgForTesting(Data(Self.orgsPayload.utf8)))
+
+        #expect(org.id == 2574)
+        #expect(org.name == "System Carpool 20260515-071540")
+        #expect(org.type == "team")
+        #expect(org.accountEmail == "christiana_voluptasfkh@songwriter.net")
+        #expect(org.subscriptionExpiresAt == Date(timeIntervalSince1970: 1_784_249_476.484))
+    }
+
+    @Test
+    func `current org parse yields nil when current id is absent from items`() throws {
+        let payload = """
+        {"current_org_id":999,"items":[\
+        {"id":2045,"name":"personal","type":"personal","subscription_expires_at":null,"account_email":null}]}
+        """
+        #expect(try ReclaudeUsageFetcher._parseCurrentOrgForTesting(Data(payload.utf8)) == nil)
+    }
+
     @Test
     func `usage snapshot maps spend against quota into a 5h window`() {
         let snapshot = ReclaudeUsageSnapshot(
@@ -54,6 +90,33 @@ struct ReclaudeUsageFetcherTests {
         #expect(usage.providerCost?.period == "5h window")
         #expect(usage.identity?.providerID == .reclaude)
         #expect(usage.identity?.loginMethod == "API key")
+    }
+
+    @Test
+    func `current org surfaces type and id as identity and drives subscription expiry`() {
+        let org = ReclaudeCurrentOrg(
+            id: 2574,
+            name: "System Carpool 20260515-071540",
+            type: "team",
+            subscriptionExpiresAt: Date(timeIntervalSince1970: 1_784_249_476.484),
+            accountEmail: "christiana_voluptasfkh@songwriter.net")
+        let snapshot = ReclaudeUsageSnapshot(
+            quotaUSD: 80,
+            usedUSD: 5,
+            resetsAt: nil,
+            currentOrg: org)
+
+        let usage = snapshot.toUsageSnapshot()
+
+        #expect(usage.identity?.accountEmail == "team · #2574")
+        #expect(usage.subscriptionExpiresAt == Date(timeIntervalSince1970: 1_784_249_476.484))
+    }
+
+    @Test
+    func `snapshot without current org leaves identity email and expiry empty`() {
+        let usage = ReclaudeUsageSnapshot(quotaUSD: 80, usedUSD: 5, resetsAt: nil).toUsageSnapshot()
+        #expect(usage.identity?.accountEmail == nil)
+        #expect(usage.subscriptionExpiresAt == nil)
     }
 
     @Test
@@ -96,6 +159,34 @@ struct ReclaudeSettingsReaderTests {
     }
 
     @Test
+    func `page URL builds settings and app paths on the default host`() throws {
+        let settings = try #require(ReclaudeSettingsReader.pageURL(path: "/settings", environment: [:]))
+        #expect(settings.absoluteString == "https://www.reclaude.ai/settings")
+        let app = try #require(ReclaudeSettingsReader.pageURL(path: "/app", environment: [:]))
+        #expect(app.absoluteString == "https://www.reclaude.ai/app")
+    }
+
+    @Test
+    func `page URL prefers the explicit override over the environment`() throws {
+        let url = try #require(
+            ReclaudeSettingsReader.pageURL(
+                path: "/app",
+                override: "https://proxy.example.com/",
+                environment: [ReclaudeSettingsReader.baseURLEnvironmentKey: "https://env.example.com"]))
+        #expect(url.absoluteString == "https://proxy.example.com/app")
+    }
+
+    @Test
+    func `page URL falls back to the environment when the override is blank`() throws {
+        let url = try #require(
+            ReclaudeSettingsReader.pageURL(
+                path: "/settings",
+                override: "   ",
+                environment: [ReclaudeSettingsReader.baseURLEnvironmentKey: "https://env.example.com"]))
+        #expect(url.absoluteString == "https://env.example.com/settings")
+    }
+
+    @Test
     func `api key is read from the environment and unquoted`() {
         let key = ReclaudeSettingsReader.apiKey(
             environment: [ReclaudeSettingsReader.apiKeyEnvironmentKey: "\"secret-token\""])
@@ -130,7 +221,7 @@ struct ReclaudeSettingsReaderTests {
     @MainActor
     func `descriptor is registered under the reclaude id`() {
         let descriptor = ProviderDescriptorRegistry.descriptor(for: .reclaude)
-        #expect(descriptor.metadata.displayName == "reclaude")
+        #expect(descriptor.metadata.displayName == "ReClaude")
         #expect(descriptor.branding.iconResourceName == "ProviderIcon-reclaude")
     }
 }

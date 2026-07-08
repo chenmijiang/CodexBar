@@ -28,6 +28,28 @@ public enum ReclaudeSettingsReader {
         return url
     }
 
+    /// Resolves the base URL, preferring an explicit override string (e.g. the Settings field)
+    /// over the environment override before falling back to the public host.
+    public static func baseURL(
+        override: String?,
+        environment: [String: String] = ProcessInfo.processInfo.environment) -> URL
+    {
+        if let raw = self.cleaned(override), let url = self.normalizedBaseURL(raw) {
+            return url
+        }
+        return self.baseURL(environment: environment)
+    }
+
+    /// Builds a user-facing page URL (e.g. `/app`, `/settings`) on the resolved reclaude host,
+    /// honoring the same base-URL override the fetcher uses.
+    public static func pageURL(
+        path: String,
+        override: String? = nil,
+        environment: [String: String] = ProcessInfo.processInfo.environment) -> URL?
+    {
+        URL(string: self.baseURL(override: override, environment: environment).absoluteString + path)
+    }
+
     /// Normalizes a user-entered base URL: adds an implicit https scheme and trims trailing slashes
     /// so the fetcher can append a fixed path without producing double slashes.
     static func normalizedBaseURL(_ raw: String) -> URL? {

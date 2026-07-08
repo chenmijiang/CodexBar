@@ -72,7 +72,7 @@ headers, source selection, provider ordering, and token accounts are stored in `
 | GroqCloud | API key → Prometheus metrics API for request/token/cache-hit rates (`api`). |
 | LLM Proxy | API key + base URL → `/v1/quota-stats` aggregate proxy usage (`api`). |
 | ClawRouter | API key + optional base URL → `/v1/usage` monthly budget, spend, and routed-provider usage (`api`). |
-| reclaude | API key + optional base URL (defaults to `https://www.reclaude.ai`) → `/api/v1/carpool/quota` rolling 5-hour spend/quota (`api`). |
+| ReClaude | API key + optional base URL (defaults to `https://www.reclaude.ai`) → `/api/v1/carpool/quota` rolling 5-hour spend/quota, enriched best-effort by `/api/v1/orgs` for the current carpool's type/id/subscription expiry (`api`). |
 | LiteLLM | API key + base URL → `/key/info`, then `/user/info` or `/team/info` budget usage (`api`). |
 | Deepgram | API key → project discovery and usage breakdown API (`api`). |
 | Chutes | API key from config/env → subscription usage and quota API (`api`). |

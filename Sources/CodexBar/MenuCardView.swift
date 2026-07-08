@@ -1320,7 +1320,8 @@ extension UsageMenuCardView.Model {
             primaryDetailLeft = detail
         }
         if input.provider == .warp || input.provider == .kilo || input.provider == .mimo || input.provider == .deepseek
-            || input.provider == .qoder || input.provider == .mistral || input.provider == .litellm,
+            || input.provider == .qoder || input.provider == .mistral || input.provider == .litellm
+            || input.provider == .reclaude,
             let detail = primary.resetDescription,
             !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         {

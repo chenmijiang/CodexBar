@@ -305,6 +305,13 @@ extension StatusItemController: StatusItemMenuPersistentActionDelegate {
                 sourceLabel: self.store.sourceLabel(for: .qoder))
         }
 
+        if provider == .reclaude {
+            return ReclaudeSettingsReader.pageURL(
+                path: "/app",
+                override: self.settings.reclaudeBaseURL,
+                environment: environment)
+        }
+
         let meta = self.store.metadata(for: provider)
         let urlString: String? = if provider == .claude, self.store.isClaudeSubscription() {
             meta.subscriptionDashboardURL ?? meta.dashboardURL

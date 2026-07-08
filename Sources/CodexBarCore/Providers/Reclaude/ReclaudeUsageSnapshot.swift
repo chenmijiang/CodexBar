@@ -9,19 +9,47 @@ public struct ReclaudeUsageSnapshot: Sendable, Equatable {
     public let resetsAt: Date?
     public let enabled: Bool
     public let updatedAt: Date
+    /// Enrichment from `/api/v1/orgs`: the carpool the quota reading belongs to. Best-effort, so it
+    /// is `nil` whenever that call is unavailable — the usage reading stands on its own.
+    public let currentOrg: ReclaudeCurrentOrg?
 
     public init(
         quotaUSD: Double?,
         usedUSD: Double,
         resetsAt: Date?,
         enabled: Bool = true,
-        updatedAt: Date = Date())
+        updatedAt: Date = Date(),
+        currentOrg: ReclaudeCurrentOrg? = nil)
     {
         self.quotaUSD = quotaUSD
         self.usedUSD = usedUSD
         self.resetsAt = resetsAt
         self.enabled = enabled
         self.updatedAt = updatedAt
+        self.currentOrg = currentOrg
+    }
+
+    /// Returns a copy carrying the resolved current carpool. Used to fold the best-effort orgs
+    /// lookup into the authoritative quota snapshot without re-fetching.
+    public func withCurrentOrg(_ org: ReclaudeCurrentOrg?) -> ReclaudeUsageSnapshot {
+        ReclaudeUsageSnapshot(
+            quotaUSD: self.quotaUSD,
+            usedUSD: self.usedUSD,
+            resetsAt: self.resetsAt,
+            enabled: self.enabled,
+            updatedAt: self.updatedAt,
+            currentOrg: org)
+    }
+
+    /// Compact identity shown in the card header, e.g. `team · #2574`. The raw carpool `name` is
+    /// intentionally omitted — for team carpools it is a timestamp label — while the numeric id is
+    /// what the reclaude CLI uses to switch organizations, so it is the useful, stable handle.
+    static func identityLabel(for org: ReclaudeCurrentOrg) -> String? {
+        let type = org.type?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let type, !type.isEmpty {
+            return "\(type) · #\(org.id)"
+        }
+        return "#\(org.id)"
     }
 
     public func toUsageSnapshot() -> UsageSnapshot {
@@ -46,10 +74,16 @@ public struct ReclaudeUsageSnapshot: Sendable, Equatable {
             primary: primary,
             secondary: nil,
             providerCost: self.providerCost(used: used, quota: quota),
+            subscriptionExpiresAt: self.currentOrg?.subscriptionExpiresAt,
             updatedAt: self.updatedAt,
             identity: ProviderIdentitySnapshot(
                 providerID: .reclaude,
-                accountEmail: nil,
+                // The compact "type · #id" handle rides in the header's identity slot; the card has
+                // no dedicated organization line and this is the field it renders there.
+                accountEmail: self.currentOrg.flatMap(Self.identityLabel),
+                // Deliberately omit the raw carpool name: for team carpools it is a timestamp label,
+                // and the design surfaces only type + id. The "type · #id" handle above already
+                // changes when the active carpool switches, so menu change-detection stays correct.
                 accountOrganization: nil,
                 loginMethod: "API key"))
     }

@@ -36,12 +36,15 @@ struct ReclaudeProviderImplementation: ProviderImplementation {
                 binding: context.stringBinding(\.reclaudeAPIToken),
                 actions: [
                     ProviderSettingsActionDescriptor(
-                        id: "reclaude-open-dashboard",
-                        title: "Open reclaude",
+                        id: "reclaude-open-settings",
+                        title: "Get API key",
                         style: .link,
                         isVisible: nil,
-                        perform: {
-                            if let url = URL(string: "https://www.reclaude.ai") {
+                        perform: { [settings = context.settings] in
+                            if let url = ReclaudeSettingsReader.pageURL(
+                                path: "/settings",
+                                override: settings.reclaudeBaseURL)
+                            {
                                 NSWorkspace.shared.open(url)
                             }
                         }),

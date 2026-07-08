@@ -25,6 +25,57 @@ public struct ReclaudeQuotaResponse: Decodable, Sendable, Equatable {
     }
 }
 
+/// Raw `/api/v1/orgs` payload. Lists every carpool the key can see plus `current_org_id`, which
+/// identifies the org the quota endpoint reports against. Only the current org is surfaced.
+public struct ReclaudeOrgsResponse: Decodable, Sendable, Equatable {
+    public let currentOrgID: Int?
+    public let items: [Item]
+
+    public struct Item: Decodable, Sendable, Equatable {
+        public let id: Int
+        public let name: String?
+        public let type: String?
+        public let subscriptionExpiresAtMS: Int64?
+        public let accountEmail: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id
+            case name
+            case type
+            case subscriptionExpiresAtMS = "subscription_expires_at"
+            case accountEmail = "account_email"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case currentOrgID = "current_org_id"
+        case items
+    }
+}
+
+/// Resolved view of the carpool the quota endpoint reports against.
+public struct ReclaudeCurrentOrg: Sendable, Equatable {
+    public let id: Int
+    public let name: String?
+    public let type: String?
+    public let subscriptionExpiresAt: Date?
+    public let accountEmail: String?
+
+    public init(
+        id: Int,
+        name: String?,
+        type: String?,
+        subscriptionExpiresAt: Date?,
+        accountEmail: String?)
+    {
+        self.id = id
+        self.name = name
+        self.type = type
+        self.subscriptionExpiresAt = subscriptionExpiresAt
+        self.accountEmail = accountEmail
+    }
+}
+
 public enum ReclaudeUsageError: LocalizedError, Sendable, Equatable {
     case missingCredentials
     case invalidURL
@@ -50,10 +101,15 @@ public enum ReclaudeUsageError: LocalizedError, Sendable, Equatable {
 
 public enum ReclaudeUsageFetcher {
     static let quotaPath = "/api/v1/carpool/quota"
+    static let orgsPath = "/api/v1/orgs"
     private static let timeoutSeconds: TimeInterval = 15
 
     public static func quotaURL(baseURL: URL) -> URL? {
         URL(string: baseURL.absoluteString + Self.quotaPath)
+    }
+
+    public static func orgsURL(baseURL: URL) -> URL? {
+        URL(string: baseURL.absoluteString + Self.orgsPath)
     }
 
     public static func fetchUsage(
@@ -89,8 +145,53 @@ public enum ReclaudeUsageFetcher {
         return try self.parseSnapshot(response.data)
     }
 
+    /// Best-effort lookup of the current carpool. The orgs list only enriches the header
+    /// (type, id, subscription expiry); a failure here must never mask the authoritative quota
+    /// reading, so callers treat a thrown error or `nil` as "no carpool info available".
+    public static func fetchCurrentOrg(
+        apiKey: String,
+        baseURL: URL = ReclaudeSettingsReader.defaultBaseURL,
+        session transport: any ProviderHTTPTransport = ProviderHTTPClient.shared) async -> ReclaudeCurrentOrg?
+    {
+        let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = Self.orgsURL(baseURL: baseURL) else { return nil }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = Self.timeoutSeconds
+        request.setValue("Bearer \(trimmed)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        guard let response = try? await transport.response(for: request),
+              response.statusCode == 200
+        else {
+            return nil
+        }
+        return Self.parseCurrentOrg(response.data)
+    }
+
     static func _parseSnapshotForTesting(_ data: Data) throws -> ReclaudeUsageSnapshot {
         try self.parseSnapshot(data)
+    }
+
+    static func _parseCurrentOrgForTesting(_ data: Data) -> ReclaudeCurrentOrg? {
+        self.parseCurrentOrg(data)
+    }
+
+    private static func parseCurrentOrg(_ data: Data) -> ReclaudeCurrentOrg? {
+        guard let decoded = try? JSONDecoder().decode(ReclaudeOrgsResponse.self, from: data),
+              let currentID = decoded.currentOrgID,
+              let item = decoded.items.first(where: { $0.id == currentID })
+        else {
+            return nil
+        }
+        return ReclaudeCurrentOrg(
+            id: item.id,
+            name: item.name,
+            type: item.type,
+            subscriptionExpiresAt: item.subscriptionExpiresAtMS
+                .map { Date(timeIntervalSince1970: Double($0) / 1000) },
+            accountEmail: item.accountEmail)
     }
 
     private static func parseSnapshot(_ data: Data) throws -> ReclaudeUsageSnapshot {

@@ -1124,3 +1124,5 @@
 "section_diagnostics" = "诊断";
 "section_updates" = "更新";
 "section_links" = "链接";
+"Plan expires: %@" = "套餐到期：%@";
+"Get API key" = "获取 API key";

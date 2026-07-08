@@ -8,7 +8,7 @@ public enum ReclaudeProviderDescriptor {
             id: .reclaude,
             metadata: ProviderMetadata(
                 id: .reclaude,
-                displayName: "reclaude",
+                displayName: "ReClaude",
                 sessionLabel: "5h window",
                 weeklyLabel: "Spend",
                 opusLabel: nil,
@@ -34,9 +34,14 @@ public enum ReclaudeProviderDescriptor {
                 resolveToken: { ProviderTokenResolver.reclaudeToken(environment: $0) },
                 missingCredentialsError: { ReclaudeUsageError.missingCredentials },
                 loadUsage: { apiKey, context in
-                    try await ReclaudeUsageFetcher.fetchUsage(
+                    let baseURL = ReclaudeSettingsReader.baseURL(environment: context.env)
+                    // The two calls are independent (quota takes no org parameter), so fan them out.
+                    // Quota is authoritative; the orgs lookup only enriches the header and never throws.
+                    async let quota = ReclaudeUsageFetcher.fetchUsage(apiKey: apiKey, baseURL: baseURL)
+                    async let currentOrg = ReclaudeUsageFetcher.fetchCurrentOrg(
                         apiKey: apiKey,
-                        baseURL: ReclaudeSettingsReader.baseURL(environment: context.env)).toUsageSnapshot()
+                        baseURL: baseURL)
+                    return try await quota.withCurrentOrg(currentOrg).toUsageSnapshot()
                 }),
             cli: ProviderCLIConfig(
                 name: "reclaude",
