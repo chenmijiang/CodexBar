@@ -202,6 +202,32 @@ struct ProvidersPaneCoverageTests {
     }
 
     @Test
+    func `reclaude menu bar metric picker omits the phantom secondary spend lane`() {
+        Self.withEnglishLocalization {
+            let settings = Self.makeSettingsStore(suite: "ProvidersPaneCoverageTests-reclaude-picker")
+            let store = Self.makeUsageStore(settings: settings)
+            let pane = ProvidersPane(settings: settings, store: store)
+
+            let picker = pane._test_menuBarMetricPicker(for: .reclaude)
+            // Single 5h window: only Automatic + Primary, no "Secondary (Spend)".
+            #expect(picker?.options.map(\.id) == [
+                MenuBarMetricPreference.automatic.rawValue,
+                MenuBarMetricPreference.primary.rawValue,
+            ])
+            #expect(picker?.options.map(\.title) == [
+                "Automatic",
+                "Primary (5h window)",
+            ])
+        }
+    }
+
+    @Test
+    func `reclaude exposes no weekly quota warning window while multi-window providers do`() {
+        #expect(SettingsStore.exposesWeeklyQuotaWarningWindow(.reclaude) == false)
+        #expect(SettingsStore.exposesWeeklyQuotaWarningWindow(.claude) == true)
+    }
+
+    @Test
     func `deepseek menu bar metric picker shows balance only copy`() {
         Self.withEnglishLocalization {
             let settings = Self.makeSettingsStore(suite: "ProvidersPaneCoverageTests-deepseek-picker")

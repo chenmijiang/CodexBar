@@ -536,7 +536,10 @@ struct ProvidersPane: View {
                     title: String(format: L("metric_secondary"), L("Balance"))))
             }
             options = metricOptions
-        } else if provider == .abacus {
+        } else if provider == .abacus || provider == .reclaude {
+            // Single-window providers: only the primary lane exists (reclaude folded its spend into
+            // the 5h window, so `snapshot.secondary` is always nil). Offering "secondary" would be a
+            // phantom that just resolves back to primary — expose only Automatic + Primary.
             let metadata = self.store.metadata(for: provider)
             options = [
                 ProviderSettingsPickerOption(id: MenuBarMetricPreference.automatic.rawValue, title: L("automatic")),
